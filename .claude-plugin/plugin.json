@@ -1,0 +1,11 @@
+{
+  "name": "auto-continue",
+  "version": "0.1.0",
+  "description": "Auto continue a session after its usage limit resets (5-hour, weekly, model-specific): a per-session switch above the prompt, your prompt/model/effort/count/time, a list of every armed session, and a background runner that resumes sessions whose window was closed.",
+  "author": { "name": "astcgt" },
+  "homepage": "https://github.com/astcgt/auto-continue-after-reset-mod",
+  "repository": "https://github.com/astcgt/auto-continue-after-reset-mod",
+  "license": "MIT",
+  "keywords": ["auto-continue", "auto-resume", "usage-limit", "rate-limit", "5-hour-limit", "weekly-limit", "reset", "unattended"],
+  "types": "./types/index.d.ts"
+}

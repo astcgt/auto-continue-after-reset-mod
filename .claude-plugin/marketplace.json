@@ -1,0 +1,12 @@
+{
+  "name": "auto-continue-after-reset-mod",
+  "description": "Auto continue a session after its usage limit resets.",
+  "owner": { "name": "astcgt" },
+  "plugins": [
+    {
+      "name": "auto-continue",
+      "source": "./",
+      "description": "Per-session auto continue after a usage limit (5-hour, weekly, model-specific) resets: your prompt, model, effort, count and time, a list of every armed session, and a background runner for closed windows."
+    }
+  ]
+}
