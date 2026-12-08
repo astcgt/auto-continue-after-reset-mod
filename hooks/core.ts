@@ -37,6 +37,16 @@ export const getLang = (): Lang => lang
 /** One string in the interface language: English, or Traditional Chinese. */
 export const tr = (en: string, zh: string): string => (lang === 'zh' ? zh : en)
 
+/** A limit's name in the interface language. Kept as the transcript wrote it ("5-hour limit") in English. */
+export const limitName = (label: string): string =>
+  lang !== 'zh'
+    ? label
+    : label
+        .replace(/\b5-hour\b/gi, '5 小時')
+        .replace(/\bweekly\b/gi, '每週')
+        .replace(/\brate limit\b/gi, '速率限制')
+        .replace(/\s*\blimit\b/gi, '限額')
+
 /** The language when none was chosen: from the first locale variable that is set (LC_ALL, LC_MESSAGES, LANG). */
 export function langFromLocale(...values: (string | undefined)[]): Lang {
   const first = values.find(value => value !== undefined && value !== '') ?? ''
@@ -363,7 +373,7 @@ export function describeState(
   }
   if (rec.pending !== undefined) {
     const p = rec.pending
-    const what = p.isTest === true ? tr('test', '測試') : p.isRecovery === true ? tr('rerun', '中斷補跑') : p.label
+    const what = p.isTest === true ? tr('test', '測試') : p.isRecovery === true ? tr('rerun', '中斷補跑') : limitName(p.label)
     const clock = formatClock(p.dueAt, now, tzMin)
     const left = formatLeft(p.dueAt - now)
 

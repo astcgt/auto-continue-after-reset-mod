@@ -10,9 +10,11 @@ import {
   findStop,
   firstDue,
   jitterMs,
+  limitName,
   nextOccurrence,
   normalizeConfig,
   parseHhmm,
+  setLang,
 } from './core'
 
 const SID = '11111111-2222-3333-4444-555555555555'
@@ -460,6 +462,12 @@ test('a limit row that appears in the transcript is caught by the tick alone, wi
   expect(w.rec().pending?.dueAt).toBe(reset + RESET_BUFFER_MS + jitterMs(SID))
   expect(w.spawned.length).toBeGreaterThan(0)
 
+  // A test would replace it, so there is none while it waits.
+  const due = w.rec().pending?.dueAt
+  expect((await command($, 'test')).text).toContain('現在不能測試')
+  expect(w.rec().pending?.dueAt).toBe(due)
+  expect(w.rec().pending?.isTest).toBeUndefined()
+
   // A prompt of the person's own voids it, and the same row is not scheduled a second time.
   await $.prompt.submit({ text: 'never mind', wait: false, origin: { kind: 'composer' } })
   expect(w.rec().pending).toBeUndefined()
@@ -485,6 +493,16 @@ test('a limit error whose row is not in the transcript yet is scheduled blind, t
   expect(w.rec().pending?.label).toBe('5-hour limit')
   expect(w.rec().pending?.dueAt).toBe(reset + RESET_BUFFER_MS + jitterMs(SID))
   expect(w.submitted).toEqual([])
+})
+
+test('limit names are shown in the interface language', () => {
+  setLang('zh')
+  expect(limitName('5-hour limit')).toBe('5 小時限額')
+  expect(limitName('weekly limit')).toBe('每週限額')
+  expect(limitName('Opus weekly limit')).toBe('Opus 每週限額')
+  expect(limitName('rate limit')).toBe('速率限制')
+  setLang('en')
+  expect(limitName('5-hour limit')).toBe('5-hour limit')
 })
 
 test('nothing is sent while the session is busy, or when it is not armed', async ($, on) => {

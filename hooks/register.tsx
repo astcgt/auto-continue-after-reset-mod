@@ -21,6 +21,7 @@ import {
   getLang,
   langFromLocale,
   lastReplyText,
+  limitName,
   normalizeConfig,
   normalizeMode,
   parseHhmm,
@@ -596,7 +597,7 @@ function settleRan(rec: Rec, now: number, c: Ctx, stop: Stop | null, via: 'sessi
   rec.log.push({
     at: now,
     via,
-    what: was?.isTest === true ? tr('test sent', '測試送出') : tr(`auto-continued (${label})`, `自動繼續（${label}）`),
+    what: was?.isTest === true ? tr('test sent', '測試送出') : tr(`auto-continued (${label})`, `自動繼續（${limitName(label)}）`),
   })
   if (stop !== null) {
     rec.handledStopAt = stop.at
@@ -609,7 +610,7 @@ function settleRan(rec: Rec, now: number, c: Ctx, stop: Stop | null, via: 'sessi
     rec.note =
       stop === null
         ? tr('count used up, switched off', '次數用完，已關閉')
-        : tr(`count used up, switched off (then hit the ${stop.label} again)`, `次數用完，已關閉（最後又撞到 ${stop.label}）`)
+        : tr(`count used up, switched off (then hit the ${stop.label} again)`, `次數用完，已關閉（最後又撞到 ${limitName(stop.label)}）`)
 
     return
   }
@@ -713,7 +714,7 @@ async function onTurnEnd($: Engine, t: TurnEnd): Promise<void> {
         return
       }
       if (stop !== null && isAtOnce) {
-        settleBounce(rec, now, c, stop, tr(`hit the ${stop.label} again`, `又撞到 ${stop.label}`))
+        settleBounce(rec, now, c, stop, tr(`hit the ${stop.label} again`, `又撞到 ${limitName(stop.label)}`))
       } else if (stop === null && t.reason === 'error' && isAtOnce) {
         // Failed at once for another reason (the API was overloaded, the network was down): not counted.
         settleBounce(rec, now, c, null, tr('the turn failed at once', '那一回合一開始就失敗了'))
@@ -986,20 +987,35 @@ async function saveDrafts($: Engine): Promise<string | null> {
   return null
 }
 
-async function scheduleTest($: Engine): Promise<void> {
+// A test never takes the place of a continue that is scheduled or running: that one would be lost.
+// Returns what to tell the person.
+async function scheduleTest($: Engine): Promise<string> {
   const c = await context($)
   const facts = await sessionFacts($, c)
-  await mutate($, (r, now) => {
+  let busy: Rec | null = null
+  const after = await mutate($, (r, now) => {
+    const isReal = r.pending !== undefined && r.pending.isTest !== true
+    if (isReal || r.inflight !== undefined || r.runner !== undefined) {
+      busy = { ...r }
+      return
+    }
     Object.assign(r, facts)
     r.pending = { dueAt: now + 10_000, label: 'test', type: 'test', attempts: 0, isTest: true }
     r.note = undefined
   })
-  $.ui.toast(
-    tr(
-      'Auto-continue: a test is sent in 10 seconds (once the session is idle)',
-      'Auto-continue：10 秒後（session 閒置時）送出一次測試',
-    ),
-  )
+  const text =
+    busy !== null && after !== null
+      ? tr(
+          `No test now: ${describeState(after, await $.clock.now(), c.tzMin)}. A test would replace it.`,
+          `現在不能測試：${describeState(after, await $.clock.now(), c.tzMin)}，測試會把它蓋掉。`,
+        )
+      : tr(
+          'A test is sent in 10 seconds (once the session is idle). It is not counted.',
+          '10 秒後（session 閒置時）會送出一次測試，不扣次數。',
+        )
+  $.ui.toast(`Auto-continue: ${text}`)
+
+  return text
 }
 
 async function cancelOther($: Engine, sid: string): Promise<void> {
@@ -1233,15 +1249,10 @@ export const register: Register = on => {
       }
     }
     if (arg === 'test') {
-      await scheduleTest($)
+      const text = await scheduleTest($)
       ensureTick($)
 
-      return {
-        text: tr(
-          'A test is sent in 10 seconds (once the session is idle). It is not counted.',
-          '10 秒後（session 閒置時）會送出一次測試，不扣次數。',
-        ),
-      }
+      return { text }
     }
     if (arg === 'lang en' || arg === 'lang zh') {
       await setLanguage($, arg === 'lang zh' ? 'zh' : 'en')
@@ -1305,7 +1316,7 @@ export const register: Register = on => {
           variant={isOn ? 'primary' : 'secondary'}
           onPress={() => guard($, () => setEnabled($, !isOn))}
         />
-        <Text dimColor> {summary} </Text>
+        <Text> </Text>
         <Button
           key="settings"
           label={panel.isOpen ? tr('Hide settings', '收起設定') : tr('Settings', '設定')}
@@ -1322,6 +1333,7 @@ export const register: Register = on => {
           dimColor={!panel.isListOpen}
           onPress={() => setPanel($, p => ({ ...p, isListOpen: !p.isListOpen }))}
         />
+        {summary !== '' && <Text dimColor>  {summary}</Text>}
       </Box>
     )
     if (!panel.isOpen && !panel.isListOpen) {
@@ -1528,9 +1540,10 @@ export const register: Register = on => {
             <Box>
               <Text>
                 {row.isLive ? '●' : '○'} {row.isSelf ? tr('(this session) ', '（本 session）') : ''}
-                {clip(row.title || row.sid.slice(0, 8), 40)}{' '}
+                {clip(row.title || row.sid.slice(0, 8), 40)}
               </Text>
               <Text dimColor>
+                {'  '}
                 {shortPath(row.cwd, ctx?.home ?? '')} · {row.sid.slice(0, 8)}{' '}
               </Text>
               <Button
@@ -1542,7 +1555,10 @@ export const register: Register = on => {
             </Box>
             <Text dimColor>
               {'   '}
-              {describeWhen(row.config.when)} · {describeState({ enabled: true, ...pickState(row) }, now, tzMin)} ·{' '}
+              {describeState({ enabled: true, ...pickState(row) }, now, tzMin)} · {describeWhen(row.config.when)}
+            </Text>
+            <Text dimColor>
+              {'   '}
               {describeCount(row.left)} · {describeModel(row.config)} · prompt "{clip(row.config.prompt, 30)}" ·{' '}
               {liveness(row)}
             </Text>

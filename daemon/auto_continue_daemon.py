@@ -67,6 +67,16 @@ def tr(en, zh):
     return zh if LANG == 'zh' else en
 
 
+def limit_name(label):
+    """A limit's name in the interface language (the same rule as limitName in hooks/core.ts)."""
+    if LANG != 'zh':
+        return label
+    label = re.sub(r'\b5-hour\b', '5 小時', label, flags=re.I)
+    label = re.sub(r'\bweekly\b', '每週', label, flags=re.I)
+    label = re.sub(r'\brate limit\b', '速率限制', label, flags=re.I)
+    return re.sub(r'\s*\blimit\b', '限額', label, flags=re.I)
+
+
 def load_lang(state):
     """The language chosen in <state>/settings.json, else the locale's: the same rule as the mod."""
     global LANG
@@ -383,7 +393,7 @@ def settle_ran(rec, now, stop):
         rec['left'] = max(rec['left'] - 1, 0)
     rec['log'].append({'at': now, 'via': 'headless',
                        'what': tr('test sent', '測試送出') if was.get('isTest')
-                       else tr('auto-continued (%s)', '自動繼續（%s）') % was.get('label', '?')})
+                       else tr('auto-continued (%s)', '自動繼續（%s）') % limit_name(was.get('label', '?'))})
     if stop:
         rec['handledStopAt'] = stop['at']
     if not rec.get('enabled'):
@@ -392,7 +402,7 @@ def settle_ran(rec, now, stop):
         rec['enabled'] = False
         rec['note'] = (tr('count used up, switched off', '次數用完，已關閉') if not stop else
                        tr('count used up, switched off (then hit the %s again)', '次數用完，已關閉（最後又撞到 %s）')
-                       % stop['label'])
+                       % limit_name(stop['label']))
         return
     if stop:
         rec['pending'] = pending_for(stop, first_due(stop, rec['config'], now, rec['sid']), 0)
@@ -622,7 +632,7 @@ class Runner:
                              '模型「%s」不能用，改回沿用 session 的模型') % refused[:40])
             outcome = 'model %s refused' % refused
         elif stop and turns <= 1 and elapsed < 120_000:
-            settle_bounce(rec, now, stop, tr('hit the %s again', '又撞到 %s') % stop['label'])
+            settle_bounce(rec, now, stop, tr('hit the %s again', '又撞到 %s') % limit_name(stop['label']))
             outcome = 'bounced off ' + stop['label']
         elif code not in (0, None) and not stop and elapsed < 120_000:
             settle_bounce(rec, now, None,
