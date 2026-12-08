@@ -33,12 +33,14 @@ From a shell:
 claude plugin install auto-continue --marketplace astcgt/auto-continue-after-reset-mod
 ```
 
-On a version whose `plugin install` has no `--marketplace` option yet (2.1.286, for example), the same in two steps, at the prompt with a leading `/` or from a shell with a leading `claude `:
+On a version whose `plugin install` has no `--marketplace` option yet (2.1.286, for example), the same in two steps from a shell:
 
 ```
-plugin marketplace add astcgt/auto-continue-after-reset-mod
-plugin install auto-continue@auto-continue-after-reset-mod
+claude plugin marketplace add astcgt/auto-continue-after-reset-mod
+claude plugin install auto-continue@auto-continue-after-reset-mod
 ```
+
+(At the prompt of a session: `/plugin marketplace add …` and `/plugin install …`, with the same arguments.)
 
 In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `astcgt/auto-continue-after-reset-mod`, then **Add plugin**.
 
